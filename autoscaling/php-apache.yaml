@@ -1,0 +1,38 @@
+# A small web server that burns CPU on every request: the Kubernetes docs' autoscaling demo.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: php-apache
+  namespace: scaling
+spec:
+  selector:
+    matchLabels:
+      app: php-apache
+  template:
+    metadata:
+      labels:
+        app: php-apache
+    spec:
+      nodeSelector:
+        workload: apps
+      containers:
+        - name: php-apache
+          image: registry.k8s.io/hpa-example
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: 200m
+            limits:
+              cpu: 500m
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: php-apache
+  namespace: scaling
+spec:
+  selector:
+    app: php-apache
+  ports:
+    - port: 80

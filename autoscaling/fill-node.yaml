@@ -1,0 +1,26 @@
+# Pods that do nothing but reserve CPU. Scale them up and the apps pool runs out of room,
+# so the cluster autoscaler adds a node; scale them to zero and it removes it again.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fill
+  namespace: scaling
+spec:
+  replicas: 0
+  selector:
+    matchLabels:
+      app: fill
+  template:
+    metadata:
+      labels:
+        app: fill
+    spec:
+      nodeSelector:
+        workload: apps
+      containers:
+        - name: pause
+          image: registry.k8s.io/pause:3.10
+          resources:
+            requests:
+              cpu: 700m
+              memory: 64Mi
