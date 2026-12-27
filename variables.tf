@@ -39,3 +39,8 @@ variable "tags" {
     week  = "12"
   }
 }
+
+variable "deployer_object_id" {
+  description = "Object ID of the GitHub Actions service principal. Set with TF_VAR_deployer_object_id."
+  type        = string
+}

@@ -1,0 +1,28 @@
+name: Check
+
+on:
+  pull_request:
+    paths: ['app/**', 'chart/**', '.github/workflows/**']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v5
+        with:
+          version: v4.3.2
+
+      - name: Build the image
+        run: docker build -t docker-node-mongo:ci app
+
+      - name: Lint and render the chart
+        run: |
+          helm lint chart/demo-app
+          helm template demo chart/demo-app > /dev/null
