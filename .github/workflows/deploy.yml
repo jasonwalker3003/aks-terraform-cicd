@@ -1,0 +1,70 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', 'chart/**', '.github/workflows/deploy.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy
+
+env:
+  ACR: acrjw8abd49
+  RESOURCE_GROUP: rg-aks-w12
+  CLUSTER: aks-w12
+  IMAGE: acrjw8abd49.azurecr.io/docker-node-mongo
+  TAG: ${{ github.sha }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Sign in to Azure with OIDC
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build the image and push it to ACR
+        run: |
+          az acr login --name "$ACR"
+          docker build -t "$IMAGE:$TAG" app
+          docker push "$IMAGE:$TAG"
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v5
+        with:
+          version: v4.3.2
+
+      - name: Set up kubelogin
+        uses: azure/use-kubelogin@v1
+        with:
+          kubelogin-version: v0.2.22
+
+      - name: Connect to the cluster
+        run: |
+          az aks get-credentials --resource-group "$RESOURCE_GROUP" --name "$CLUSTER"
+          kubelogin convert-kubeconfig -l azurecli
+
+      - name: Deploy the chart, or roll back if it fails
+        run: |
+          helm upgrade --install demo chart/demo-app --namespace demo \
+            --set app.image="$IMAGE" --set-string app.tag="$TAG" \
+            --set ingress.enabled=false \
+            --wait --timeout 5m --rollback-on-failure
+
+      - name: Check the new version answers
+        run: |
+          page=$(kubectl --namespace demo exec deployment/demo-app -- wget -qO- http://localhost:3000/)
+          echo "$page"
+          echo "$page" | grep -q "$TAG"
