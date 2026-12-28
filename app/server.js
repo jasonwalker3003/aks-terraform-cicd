@@ -15,7 +15,7 @@ app.get('/', async (req, res) => {
     const visits = client.db('demo').collection('visits');
     await visits.insertOne({ at: new Date() });
     const count = await visits.countDocuments();
-    res.send(`Hello from version ${version}. Visits stored in MongoDB: ${count}\n`);
+    res.send(`Hello from AKS, version ${version}. Visits stored in MongoDB: ${count}\n`);
   } catch (err) {
     console.error('Database error:', err.message);
     res.status(500).send('Database unavailable\n');
